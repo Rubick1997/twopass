@@ -1,0 +1,7 @@
+{
+  "title": "TwoPass distill labels (Banking77)",
+  "id": "rustamkolumbayev1/twopass-distill-labels",
+  "subtitle": "LLM and gold labels for 3,000 Banking77 train rows",
+  "description": "llm-labels.csv: Claude Haiku 5.5 labels (Anthropic API) and gold labels for 3,000 Banking77 train rows. llm-labels.sonnet.csv: Claude Sonnet 5.5 labels for the same rows. Banking77 text by PolyAI, CC-BY-4.0. Private; made by the TwoPass repo (bench/distill).",
+  "licenses": [{ "name": "CC-BY-4.0" }]
+}

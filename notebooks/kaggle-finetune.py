@@ -17,7 +17,7 @@
 # 2. Settings → Accelerator: **GPU T4** (recent PyTorch builds no longer support the P100).
 # 3. Add-ons → Secrets: `HF_TOKEN` with write access. Without it, nothing is pushed; the models stay in
 #    `/kaggle/working` for download.
-# 4. Run All. Each run is an ONNX export in transformers.js layout (`onnx/model.onnx`, `model_quantized.onnx` (int8),
+# 4. Run All (or push it as a private kernel with the Kaggle CLI: see bench/distill/kaggle/). Each run is an ONNX export in transformers.js layout (`onnx/model.onnx`, `model_quantized.onnx` (int8),
 #    `model_fp16.onnx`), checked against PyTorch on 200 rows, and pushed to a **private** HF repo.
 
 # %%
@@ -44,6 +44,7 @@ import json
 import os
 import platform
 import random
+import shutil
 import time
 from pathlib import Path
 
@@ -53,7 +54,7 @@ import torch
 
 SMOKE = os.environ.get('DISTILL_SMOKE') == '1'  # local CPU check: a few rows, a few steps, no push
 KAGGLE_INPUT = Path('/kaggle/input')
-DATA_DIR = next((p.parent for p in KAGGLE_INPUT.glob('*/llm-labels.csv')), None) if KAGGLE_INPUT.exists() else None
+DATA_DIR = next((p.parent for p in KAGGLE_INPUT.rglob('llm-labels.csv')), None) if KAGGLE_INPUT.exists() else None
 DATA_DIR = DATA_DIR or Path(os.environ.get('DISTILL_DATA', 'bench/distill'))
 OUT_DIR = Path('/kaggle/working') if Path('/kaggle/working').exists() else Path(os.environ.get('DISTILL_OUT', 'distill-out'))
 OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -177,6 +178,8 @@ def train(name: str, file: str, col: str):
     model_dir = OUT_DIR / f'model-{name}'
     trainer.save_model(str(model_dir))
     tokenizer.save_pretrained(str(model_dir))
+    best_checkpoint = trainer.state.best_model_checkpoint
+    shutil.rmtree(out, ignore_errors=True)  # checkpoints hold optimizer state (~1.2 GB); the best model is saved above
     epochs_run = max((h.get('epoch', 0) for h in trainer.state.log_history), default=0)
     return {
         'run': name,
@@ -187,7 +190,7 @@ def train(name: str, file: str, col: str):
         'val_accuracy_vs_gold': float((pred == np.array([label2id[l] for l in va['gold_label']])).mean()),
         'train_seconds': round(seconds, 1),
         'epochs_run': epochs_run,
-        'best_checkpoint': trainer.state.best_model_checkpoint,
+        'best_checkpoint': best_checkpoint,
         'model_dir': str(model_dir),
         'val_texts': list(va['text']),
     }
