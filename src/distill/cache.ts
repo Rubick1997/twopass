@@ -21,7 +21,18 @@ export interface CachedAnswer {
   error?: string;
   provider: 'anthropic' | 'openrouter';
   servedModel?: string;
-  batchId: string;
+  /** The batch that produced it (paid writer answers). */
+  batchId?: string;
+  /** Where a converted answer came from (e.g. `runs/<runId>/ledger.jsonl`). */
+  source?: string;
+  /** `test` or `calibration` for converted answers; distill rows have none. */
+  split?: 'test' | 'calibration';
+  /** Decision models: the probability of every option. */
+  probabilities?: Record<string, number>;
+  /** The probability of the chosen label (decision models), when known. */
+  confidence?: number;
+  /** Wall-clock time of a synchronous call. */
+  latencyMs?: number;
   /** Raw usage exactly as the provider returned it. */
   usage?: unknown;
   buckets?: UsageBuckets;

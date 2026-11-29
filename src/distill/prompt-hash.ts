@@ -61,3 +61,12 @@ export function stableJson(value: unknown): string {
     v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v,
   );
 }
+
+/**
+ * The decision-model counterpart of promptHash: the triage question (instructions and every option, so the label
+ * list) and the model. A decision model's answer depends on nothing else.
+ */
+export function decisionHash(task: TaskDefinition, model: string): string {
+  if (!task.triage) throw new Error(`Task "${task.name}" has no triage question`);
+  return createHash('sha256').update(stableJson({ model, question: task.triage.question })).digest('hex');
+}
