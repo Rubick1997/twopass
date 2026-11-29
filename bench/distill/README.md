@@ -1,0 +1,105 @@
+# Distilled classifier tier: Phase 0
+
+Checked 2026-11-29 on branch `distill`. No paid calls were made in Phase 0.
+
+## 1. Row set
+
+`bench/distill/distill-rows.json`, written by `node bench/distill/make-rows.ts`: **3,000 Banking77 train rows** from
+`data/banking77/train.csv` (10,003 rows), seed 2026, stratified by intent. Excluded: part 1's 1,000 calibration rows
+(`bench/gate/calibration-ids.json`) and the 1,540-row CI slice (`bench/gate/ci-slice.json`), 2,540 IDs in all. Test
+rows come from another file and have their own IDs.
+
+Every intent gets floor(3000 / 77) = 38 rows; the remaining rows go one at a time to intents in a seeded order.
+Four intents run short after the exclusions and get every row they have left; their deficit goes to the others:
+
+| Intent | Rows left | Even share |
+|---|---|---|
+| contactless_not_working | 10 | 38 |
+| virtual_card_not_working | 19 | 38 |
+| card_acceptance | 36 | 38 |
+| card_swallowed | 36 | 38 |
+
+Result: 52 intents with 40 rows, 21 with 39, then 36, 36, 19, 10. `test/distill-rows.test.ts` checks there's no overlap with
+the calibration rows, the CI slice or the test split, plus size, uniqueness and determinism.
+
+## 2. Prompt hash and caching
+
+`promptHash` (`src/distill/prompt-hash.ts`) is the SHA-256 of the round-1 writer request in Anthropic Messages form,
+built by the pipeline's own code (`writerBody` → `toMessagesParams`), with the row left as the template and the
+`cache_control` marker removed. It covers the system prompt and label list, the user template, the answer schema,
+`max_tokens`, thinking / effort and the model. The model is the Anthropic ID, so OpenRouter
+(`anthropic/claude-haiku-5.5:batch`) and Anthropic direct (`claude-haiku-5-5`) give the same hash. Every cached answer
+records its provider instead.
+
+| Writer | promptHash |
+|---|---|
+| Haiku 5.5, part 1 settings (thinking off, max_tokens 60) | `9dab3e1da608e5f53795d98b70188fda4bbd343eedc584125c4a38961ee1acec` |
+| Sonnet 5.5, part 1 escalation settings (effort minimal → low, max_tokens 1024) | `ec770cd9964d5dafcff2168cbd12d1871f1f7958a259969d5676b3d7bf4d1ccc` |
+
+- **Same as part 1.** Today's `tasks/banking77.task.ts` and the task snapshot of part 1's runs (the calibration run and
+  the luna test run; the two snapshots are byte-identical) give the same Haiku hash. The text diff between them is
+  `inputColumns` (not sent) and `cacheSystem: '1h'` (not part of the hash).
+- **Caching applies.** The cached prefix is about 1,941 tokens, above Anthropic's 512-token minimum. Evidence: the
+  eval gate's test-split run (`202611232205-banking77-3537-gate`) called Haiku 5.5 directly with this system prompt,
+  and all 100 rows read 1,941 cached tokens (0 written; the cache was warm).
+- `node bench/distill/prompt-hash.ts` prints both hashes and the full request for the first distill row.
+
+## 3. Reusable runs
+
+| Need | Source | Coverage | Use |
+|---|---|---|---|
+| **Tier A**: Haiku, part 1 writer, test split | `runs/202611062156-banking77-de4b-luna` (part 1, bench-2026-11-06-f417), round 1. Luna's thresholds (t0 = 1.01, t1 = t2 = 1.0) accepted nothing early, so every row went to the writer | 3,080 / 3,080 test rows, all parsed, all in schema; promptHash matches | **Convert**. Provider: OpenRouter (batch), billed $0.315 |
+| **Tier B**: Clef triage (part 1's controller), test split | `runs/202611082311-banking77-2676-clef` (the cached re-run behind the published Clef row) and `…a2be-clef` (2026-11-06) | 3,080 / 3,080, full 77-way probabilities | **Convert** the 2026-11-08 run. $1.258 billed |
+| Cascade calibration: Clef on calibration rows | `runs/202611062131-banking77-0a3c-calib/scores.jsonl` | 1,000 / 1,000 | Reuse, no calls |
+| Cascade calibration: Haiku on calibration rows | same run, ledger round 1 | 1,000 / 1,000 | Reuse, no calls |
+| Haiku on distill rows | none (calibration rows and the CI slice are excluded by design) | 0 | **Pay** (Step 1) |
+
+So the only call Step 1 needs is Haiku on the 3,000 distill rows. Tier B needs no OpenRouter spend.
+
+**Accuracy of the reused answers (vs gold):**
+
+| | Test split (3,080) | Calibration rows (1,000) |
+|---|---|---|
+| Haiku 5.5 writer alone (tier A) | **77.9%** | 75.7% |
+| Clef triage top-1 (tier B) | **94.5%** (2026-11-08 run; 94.2% on 2026-11-06) | 93.3% |
+
+Part 1 never published a Haiku-only accuracy (the closest is Opus 5.5 on every row: 88.1% on 1,000 test rows), so
+there's no published number to compare tier A against. The 77.9% is consistent with the 75.7% on calibration rows.
+**The teacher is weaker than tier B.** Expect the Haiku labels on the distill rows to be about 76% right. That turns
+risk 1 in the handoff upside down: the story is more likely to be "the student inherits a weak teacher's errors" than
+"the student matches a strong teacher". See the decision in the Phase 0 report.
+
+## 4. Encoder
+
+**ModernBERT-base runs in transformers.js in Node, tokenizer included.** Checked with `@huggingface/transformers`
+4.3.2 on Node 26.3 (macOS, Apple silicon CPU), using `onnx-community/ModernBERT-base-nli-ONNX`. That model is a
+ModernBERT-base sequence classifier exported the way our fine-tuned model will be (`onnx/model*.onnx`, `tokenizer.json`).
+
+| Weights | File | Single request p50 / p95 | Batch of 32, p50 |
+|---|---|---|---|
+| fp32 | 599 MB | 15.6 / 16.6 ms | 245 ms |
+| int8 (dynamic) | 151 MB | 7.6 / 9.0 ms | 108 ms |
+
+Caveat: int8 and fp32 disagreed on 1 of 3 test inputs, and the scores moved by up to 0.2. Dynamic int8 quantization
+looks lossy for ModernBERT. The notebook's 200-row ONNX-vs-PyTorch agreement check decides: if int8 agreement is
+below 99%, ship fp16 or int8 with the sensitive layers left out. Record which.
+
+Tier C: `Xenova/all-MiniLM-L6-v2` loads through the same library (384-dim mean-pooled embeddings).
+
+## 5. Cost projection
+
+Pinned prices in `src/prices-anthropic.ts` (checked 2026-11-23, and they agree with Anthropic's model table on
+2026-11-29): Haiku 5.5 $0.10 / $0.50 per million, Sonnet 5.5 $2 / $10. Batch is 50% of list. Cache read is 0.1× input
+(Haiku) or 0.05× (Sonnet); a 1-hour cache write is 2× input. Per-row tokens come from part 1's runs: Haiku 27 uncached
++ 1,941 cached input and 16 output; Sonnet 21.5 output on average (part 1 round 2, max 428).
+
+| Item | Rows | Batch, cache hits | Batch, no cache hits | List price (hits / none) |
+|---|---|---|---|---|
+| Haiku on distill rows | 3,000 | **$0.05** | $0.31 | $0.09 / $0.62 |
+| Haiku on test split, Anthropic direct (optional; route agreement with the reused OpenRouter answers) | 3,080 | $0.05 | $0.32 | $0.09 / $0.63 |
+| Tier B on test split (OpenRouter) | reused | $0 | $0 | ($1.26 if re-paid) |
+| Optional Sonnet teacher on distill rows | 3,000 | $0.69 | $6.20 | $1.38 / $12.40 |
+| Optional Sonnet on test split | 3,080 | $0.71 | $6.37 | $1.42 / $12.73 |
+
+Haiku alone: about $0.05–0.31 of credits. Everything above: $1.50–13.20, under the $20 cap. Sonnet's line assumes
+part 1's output length. Effort `low` through Anthropic direct may think more; a 20-row probe would pin it down first.
