@@ -103,3 +103,33 @@ Pinned prices in `src/prices-anthropic.ts` (checked 2026-11-23, and they agree w
 
 Haiku alone: about $0.05–0.31 of credits. Everything above: $1.50–13.20, under the $20 cap. Sonnet's line assumes
 part 1's output length. Effort `low` through Anthropic direct may think more; a 20-row probe would pin it down first.
+
+# Step 1: LLM labels (paid)
+
+`twopass distill label` sends the task's round-1 writer prompt to Anthropic's Message Batches API, writer only. Every
+answer goes to `bench/distill/cache/answers.jsonl` (key: model, promptHash, row ID; provider, raw usage, computed cost).
+The batch ID is recorded before the wait, so a rerun waits on it instead of paying again.
+
+| Teacher | Rows | Batch | Accuracy vs gold | Macro-F1 | Unusable | Cost (credits) | List price |
+|---|---|---|---|---|---|---|---|
+| Haiku 5.5 (`claude-haiku-5-5`) | 3,000 | `msgbatch_01MSxYBSGcLyn7NoMmycmNgQ` | **75.7%** | 0.753 | 0 | **$0.045** | $0.091 |
+| Sonnet 5.5 probe (effort low, max_tokens 1024) | 20 | `msgbatch_011EbEZukWaszixiQjDBL9HH` | 75.0% (15/20) | – | 0 | $0.008 | $0.016 |
+
+Haiku: 98.6% of prompt tokens read from cache, 16 output tokens on average (max 30), no thinking. Worst intents:
+`get_physical_card` 0% (37 of 40 labelled `change_pin`: many of its messages ask about the physical card's PIN),
+`top_up_by_bank_transfer_charge` 10%, `balance_not_updated_after_bank_transfer` 25.6%, `order_physical_card` 27.5%,
+`beneficiary_not_allowed` 35%. Sonnet probe: 17 output tokens on average, no thinking, so about $0.65 for 3,000 rows.
+
+`llm-labels.csv` contains Banking77 message text (PolyAI, CC-BY-4.0).
+
+# Step 3: Kaggle notebook
+
+`notebooks/kaggle-finetune.ipynb`, built from `notebooks/kaggle-finetune.py` by `python3 notebooks/build-notebook.py`
+(edit the .py). Runs `haiku` (LLM labels), `gold` (control) and `sonnet` (if `llm-labels.sonnet.csv` is in the dataset).
+Settings are identical, and early stopping uses a 10% split of the run's own labels. Each run is exported to ONNX in
+transformers.js layout (fp32, int8, fp16) and checked against PyTorch on 200 held-out rows. The smallest variant with
+≥99% top-1 agreement is the one to serve. It is pushed to a private HF repo only if the `HF_TOKEN` secret exists.
+
+Checked locally on 2026-11-29 (Python 3.13, CPU torch 2.15, `DISTILL_SMOKE=1`: 96 rows, 3 steps). The notebook ran
+from start to finish, and transformers.js 4.3.2 in Node loaded the exported fp32, fp16 and q8 models from disk.
+Torch is Kaggle's preinstalled build (logged in the last cell), not pinned. Everything else is pinned in the first cell.
