@@ -18,7 +18,71 @@ const USAGE = `twopass distill label --rows <ids.json> --model <anthropic-id> --
   Cached answers are never paid for again; a stopped run picks up its submitted batch. --sample N labels a seeded
   sample of N rows (a probe). Writes <out> (id, text, llm_label, gold_label, model, provider) and <out>.summary.json.`;
 
+const BENCH_USAGE = `twopass distill bench [--tiers A,B,C,D,E] [--models bench/distill/models/kaggle] [--latency-rows 200]
+
+  Every tier on the Banking77 test split, no paid calls: A and B from the answer caches (a missing answer is an
+  error), C trained locally, D from the notebook's ONNX students, E fitted on part 1's calibration rows.
+  Writes bench/distill/results.csv and bench/distill/summary.md.`;
+
+async function benchMain(argv: string[]): Promise<number> {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      tiers: { type: 'string', default: 'A,B,C,D,E' },
+      models: { type: 'string', default: 'bench/distill/models/kaggle' },
+      'latency-rows': { type: 'string', default: '200' },
+      task: { type: 'string', default: 'tasks/banking77.task.ts' },
+      help: { type: 'boolean' },
+    },
+  });
+  if (values.help) {
+    console.log(BENCH_USAGE);
+    return 0;
+  }
+  const { runDistillBench, renderSummary, resultsCsv } = await import('./bench.ts');
+  const { loadEmbedder, loadClassifier } = await import('./embed.ts');
+  const { existsSync, readFileSync } = await import('node:fs');
+  const { cpus } = await import('node:os');
+  const task = (await import(pathToFileURL(resolve(values.task)).href)).default as TaskDefinition;
+
+  // Students from the notebook's output: <models>/model-<teacher>/ and <models>/results.json (serve dtype per run).
+  const students = [];
+  const resultsPath = resolve(values.models, 'results.json');
+  const served = existsSync(resultsPath)
+    ? new Map((JSON.parse(readFileSync(resultsPath, 'utf8')) as { runs: Array<{ run: string; serve_dtype: string }> }).runs.map((r) => [r.run, r.serve_dtype]))
+    : new Map<string, string>();
+  for (const teacher of ['haiku', 'gold', 'sonnet']) {
+    if (!existsSync(resolve(values.models, `model-${teacher}`, 'onnx'))) continue;
+    const dtype = ({ int8: 'q8', fp16: 'fp16', fp32: 'fp32' } as const)[(served.get(teacher) ?? 'fp32') as 'int8' | 'fp16' | 'fp32'];
+    const c = await loadClassifier(`model-${teacher}`, dtype, { localPath: resolve(values.models) + '/', offline: true });
+    students.push({ teacher, dtype, classify: c.classify });
+  }
+
+  const embedder = await loadEmbedder();
+  const { results, meta } = await runDistillBench({
+    task,
+    tiers: new Set(values.tiers.split(',').map((t) => t.trim().toUpperCase())),
+    testCsv: 'data/banking77/test.csv',
+    trainCsv: 'data/banking77/train.csv',
+    calibrationIds: 'bench/gate/calibration-ids.json',
+    distillDir: 'bench/distill',
+    students,
+    embed: (t) => embedder.embed(t),
+    target: 0.95,
+    latencyRows: Number(values['latency-rows']),
+    machine: `${cpus()[0]?.model ?? 'unknown CPU'}, ${cpus().length} cores, Node ${process.version}`,
+    log: (l) => console.log(l),
+  });
+  writeFileSync('bench/distill/results.csv', resultsCsv(results));
+  const summary = renderSummary(results, meta);
+  writeFileSync('bench/distill/summary.md', summary);
+  console.log(summary);
+  console.log('wrote bench/distill/results.csv and bench/distill/summary.md');
+  return 0;
+}
+
 export async function distillMain(argv: string[]): Promise<number> {
+  if (argv[0] === 'bench') return benchMain(argv.slice(1));
   if (argv[0] !== 'label') {
     console.error(USAGE);
     return 1;

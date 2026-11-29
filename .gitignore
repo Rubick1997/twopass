@@ -21,3 +21,6 @@ docs/*
 .vscode/
 .idea/
 .claude/
+
+# distill: student models downloaded from the Kaggle run (large)
+bench/distill/models/kaggle/
