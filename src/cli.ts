@@ -87,6 +87,15 @@ async function main(argv: string[]): Promise<number> {
   } catch {
     // no .env (or unreadable): the environment alone is fine
   }
+  if (argv[0] === 'distill') {
+    const { distillMain } = await import('./distill/cli.ts');
+    try {
+      return await distillMain(argv.slice(1));
+    } catch (err) {
+      console.error(err instanceof Error ? err.message : String(err));
+      return 1;
+    }
+  }
   if (argv[0] === 'gate') {
     const { gateMain } = await import('./gate/cli.ts');
     try {
