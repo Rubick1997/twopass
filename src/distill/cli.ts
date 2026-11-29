@@ -81,8 +81,49 @@ async function benchMain(argv: string[]): Promise<number> {
   return 0;
 }
 
+async function latencyMain(argv: string[]): Promise<number> {
+  const { values } = parseArgs({
+    args: argv,
+    options: {
+      rows: { type: 'string', default: '100' },
+      'max-usd': { type: 'string' },
+      cache: { type: 'string', default: 'bench/distill/cache/latency-a.jsonl' },
+      task: { type: 'string', default: 'tasks/banking77.task.ts' },
+    },
+  });
+  if (!values['max-usd']) {
+    console.error('twopass distill latency-a [--rows 100] --max-usd <n>\n  Synchronous Haiku calls on seeded test rows, one at a time, to measure tier A latency.');
+    return 1;
+  }
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) throw new Error('ANTHROPIC_API_KEY is not set (environment or .env)');
+  const { anthropicSyncCaller } = await import('../batch/anthropic.ts');
+  const { probeLatency } = await import('./latency.ts');
+  const { percentile } = await import('./bench.ts');
+  const task = (await import(pathToFileURL(resolve(values.task)).href)).default as TaskDefinition;
+  const test = seededOrder(loadRows('data/banking77/test.csv', { id: 'id', text: 'text', label: 'label' }, 'id'), 'distill-latency-a', (r) => r.id);
+  const n = Number(values.rows);
+  const pick = (r: (typeof test)[number]) => ({ id: r.id, text: r.text, label: r.label });
+  const res = await probeLatency({
+    task,
+    model: 'claude-haiku-5-5',
+    rows: test.slice(1, n + 1).map(pick),
+    warmup: pick(test[0]!),
+    cache: new AnswerCache(values.cache),
+    call: anthropicSyncCaller({ apiKey, maxRetries: 0 }),
+    maxUsd: Number(values['max-usd']),
+    log: (l) => console.log(l),
+  });
+  console.log(
+    `latency over ${res.latencies.length} calls: p50 ${percentile(res.latencies, 0.5).toFixed(0)} ms, p95 ${percentile(res.latencies, 0.95).toFixed(0)} ms, ` +
+      `max ${Math.max(...res.latencies).toFixed(0)} ms; spent $${res.spentUsd.toFixed(4)} (list price)`,
+  );
+  return 0;
+}
+
 export async function distillMain(argv: string[]): Promise<number> {
   if (argv[0] === 'bench') return benchMain(argv.slice(1));
+  if (argv[0] === 'latency-a') return latencyMain(argv.slice(1));
   if (argv[0] !== 'label') {
     console.error(USAGE);
     return 1;

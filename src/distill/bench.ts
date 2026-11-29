@@ -11,6 +11,7 @@ import { fitCascade, route, summarizeCascade, type CascadeFit, type CascadeRow, 
 import type { Classified } from './embed.ts';
 import { parseLinearModel, predictLinear, trainLinear, type LinearModel } from './linear.ts';
 import { teacherTask } from './label.ts';
+import { LATENCY_SOURCE } from './latency.ts';
 import { decisionHash, promptHash } from './prompt-hash.ts';
 
 // `distill bench`: every tier on the Banking77 test split. Tiers A and B come only from the answer caches (a miss
@@ -246,13 +247,17 @@ export async function runDistillBench(o: BenchOptions): Promise<{ results: TierR
   const direct = paid.answersFor(HAIKU, hashA).filter((a) => a.buckets && a.buckets.cacheRead > 0);
   const prefix = direct.length ? Math.round(percentile(direct.map((a) => a.buckets!.cacheRead), 0.5)) : 0;
   const listHaiku = ANTHROPIC_LIST_PRICES[HAIKU]!;
+  // A's latency: the synchronous probe (`distill latency-a`), warm-up call excluded.
+  const probe = new AnswerCache(join(o.distillDir, 'cache', 'latency-a.jsonl')).answersFor(HAIKU, hashA).filter((a) => a.source === LATENCY_SOURCE && a.latencyMs !== undefined);
+  const aLatencies = probe.map((a) => a.latencyMs!);
+  const aMedian = percentile(aLatencies, 0.5);
   const aStage = (s: Split): StageAnswer[] =>
     s.ids.map((id) => {
       const a = tierA.getAnswer(HAIKU, hashA, id);
       const prompt = (a.buckets?.uncachedInput ?? 0) + (a.buckets?.cacheRead ?? 0) + (a.buckets?.cacheWrite ?? 0);
       const cached = Math.min(prefix, prompt);
       const costUsd = priceUsage({ uncachedInput: prompt - cached, cacheRead: cached, cacheWrite: 0, output: a.buckets?.output ?? 0, reasoning: 0 }, listHaiku);
-      return { label: a.label, confidence: 1, costUsd, latencyMs: NaN };
+      return { label: a.label, confidence: 1, costUsd, latencyMs: aMedian };
     });
   const bStage = (s: Split): StageAnswer[] =>
     s.ids.map((id) => {
@@ -268,8 +273,13 @@ export async function runDistillBench(o: BenchOptions): Promise<{ results: TierR
   if (o.tiers.has('A')) {
     results.push(
       tierResult('A', 'LLM on every row (Haiku 5.5, part 1 writer, no checker)', asRows(test, A.test), {
+        ...(aLatencies.length ? { latency: { singleP50: aMedian, singleP95: percentile(aLatencies, 0.95) } } : {}),
         notes: [
-          `answers from part 1's OpenRouter batch run (cache tier-a.jsonl); cost at Anthropic list price ${ANTHROPIC_PRICES_VERIFIED_AT} with the ${prefix}-token label list read from cache. Latency not measured (batch answers).`,
+          `answers from part 1's OpenRouter batch run (cache tier-a.jsonl); cost at Anthropic list price ${ANTHROPIC_PRICES_VERIFIED_AT} with the ${prefix}-token label list read from cache.`,
+          aLatencies.length
+            ? `latency: ${aLatencies.length} synchronous calls to Anthropic directly, one at a time, from this machine (\`distill latency-a\`). ` +
+              `Route agreement on those rows (Anthropic direct vs part 1's OpenRouter batch answer): ${probe.filter((p) => p.label === tierA.find(HAIKU, hashA, p.rowId)?.label).length} of ${probe.length}.`
+            : 'latency not measured (batch answers; run `distill latency-a`).',
         ],
       }),
     );
@@ -307,7 +317,7 @@ export async function runDistillBench(o: BenchOptions): Promise<{ results: TierR
       key,
       name,
       routed.map((r) => ({ id: r.id, gold: r.gold, label: r.label, confidence: 0, costUsd: r.costUsd, latencyMs: r.latencyMs, stage: r.stage })),
-      { fit, share: s.share, latency: { singleP50: percentile(lat, 0.5), singleP95: percentile(lat, 0.95) }, notes: ['per-row latency: the student\'s median single-message time on this machine + Clef\'s recorded API time + A (not measured: rows that reach A count as unknown).'] },
+      { fit, share: s.share, latency: { singleP50: percentile(lat, 0.5), singleP95: percentile(lat, 0.95) }, notes: ['per-row latency: the student\'s median single-message time on this machine + Clef\'s recorded API time + Haiku\'s median probe time for rows that reach A (unknown without `distill latency-a`).'] },
     );
   };
 
