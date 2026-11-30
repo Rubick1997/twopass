@@ -37,6 +37,9 @@ PINS = [
     'pandas',
     'huggingface_hub>=0.34,<1.0',
 ]
+# Kaggle's image ships diffusers, which needs huggingface_hub >= 1.32 and breaks on import once transformers 4.57's
+# huggingface_hub < 1.0 is installed (transformers imports it when present). Nothing here uses it.
+subprocess.check_call([sys.executable, '-m', 'pip', 'uninstall', '-y', '-q', 'diffusers'])
 subprocess.check_call([sys.executable, '-m', 'pip', 'install', '-q', *PINS])
 
 # %%
