@@ -423,7 +423,10 @@ test split as above.
 
 The labels cost $0.045 (Haiku) and $0.633 (Sonnet). Method, Kaggle notebook, the int8 finding (dynamic int8 breaks
 ModernBERT: 0–1.5% agreement with PyTorch; fp16 is served) and the per-intent analysis:
-[`bench/distill/`](bench/distill/README.md). The models are in private Hugging Face repos, not yet public.
+[`bench/distill/`](bench/distill/README.md). The gold-label control is public:
+[`Rubick1997/twopass-banking77-modernbert-gold-labels`](https://huggingface.co/Rubick1997/twopass-banking77-modernbert-gold-labels).
+The Haiku- and Sonnet-label students stay private: Anthropic's Usage Policy asks for prior authorization before
+training a model on Claude outputs.
 
 ## Cost
 

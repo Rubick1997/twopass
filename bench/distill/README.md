@@ -154,7 +154,8 @@ The models live only in the kernel's output and in `bench/distill/models/kaggle/
 `HF_TOKEN` secret, so the models were pushed from this machine on 2026-12-02 to three **private** repos,
 `Rubick1997/twopass-banking77-modernbert-{haiku,gold,sonnet}-labels`: PyTorch weights, fp16 ONNX, tokenizer and a model
 card with the test-split accuracy (no fp32 or int8 ONNX, no `training_args.bin`). The haiku model loaded from the Hub gives
-the bench's label on 50 of 50 test rows. To fetch the files the bench needs, download them one at a time
+the bench's label on 50 of 50 test rows. The gold-label repo was made public the same day; the haiku and sonnet repos stay private,
+because Anthropic's Usage Policy asks for prior authorization before training a model on Claude outputs. To fetch the files the bench needs, download them one at a time
 (the whole-output download drops the connection):
 
 ```bash
