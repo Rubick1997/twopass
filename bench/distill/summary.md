@@ -31,5 +31,5 @@
 - A: answers from part 1's OpenRouter batch run (cache tier-a.jsonl); cost at Anthropic list price 2026-11-23 with the 1941-token label list read from cache.
 - A: latency: 100 synchronous calls to Anthropic directly, one at a time, from this machine (`distill latency-a`). Route agreement on those rows (Anthropic direct vs part 1's OpenRouter batch answer): 98 of 100.
 - B: answers, billed cost and latency from part 1's 2026-11-08 Clef run (cache tier-b.jsonl); latency is the API round trip from the run, not this machine.
-- E: per-row latency: the student's median single-message time on this machine + Clef's recorded API time + Haiku's median probe time for rows that reach A (unknown without `distill latency-a`).
-- E-C: per-row latency: the student's median single-message time on this machine + Clef's recorded API time + Haiku's median probe time for rows that reach A (unknown without `distill latency-a`).
+- E: per-row latency: the student's median single-message time on this machine + Clef's recorded API time + Haiku's median probe time (1149 ms) for rows that reach A.
+- E-C: per-row latency: the student's median single-message time on this machine + Clef's recorded API time + Haiku's median probe time (1149 ms) for rows that reach A.

@@ -317,7 +317,10 @@ export async function runDistillBench(o: BenchOptions): Promise<{ results: TierR
       key,
       name,
       routed.map((r) => ({ id: r.id, gold: r.gold, label: r.label, confidence: 0, costUsd: r.costUsd, latencyMs: r.latencyMs, stage: r.stage })),
-      { fit, share: s.share, latency: { singleP50: percentile(lat, 0.5), singleP95: percentile(lat, 0.95) }, notes: ['per-row latency: the student\'s median single-message time on this machine + Clef\'s recorded API time + Haiku\'s median probe time for rows that reach A (unknown without `distill latency-a`).'] },
+      { fit, share: s.share, latency: { singleP50: percentile(lat, 0.5), singleP95: percentile(lat, 0.95) }, notes: [
+          'per-row latency: the student\'s median single-message time on this machine + Clef\'s recorded API time' +
+            (aLatencies.length ? ` + Haiku's median probe time (${Math.round(aMedian)} ms) for rows that reach A.` : '; rows that reach A have no latency (run `distill latency-a`) and count as the slowest.'),
+        ] },
     );
   };
 

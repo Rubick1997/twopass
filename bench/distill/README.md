@@ -1,6 +1,6 @@
-# Distilled classifier tier: Phase 0
+# Distilled classifier tier
 
-Checked 2026-11-29 on branch `distill`. No paid calls were made in Phase 0.
+Phase 0 checked on 2026-11-29 on branch `distill`, with no paid calls. Results: [Step 4](#step-4-results).
 
 ## 1. Row set
 
@@ -114,6 +114,7 @@ The batch ID is recorded before the wait, so a rerun waits on it instead of payi
 |---|---|---|---|---|---|---|---|
 | Haiku 5.5 (`claude-haiku-5-5`) | 3,000 | `msgbatch_01MSxYBSGcLyn7NoMmycmNgQ` | **75.7%** | 0.753 | 0 | **$0.045** | $0.091 |
 | Sonnet 5.5 probe (effort low, max_tokens 1024) | 20 | `msgbatch_011EbEZukWaszixiQjDBL9HH` | 75.0% (15/20) | – | 0 | $0.008 | $0.016 |
+| Sonnet 5.5 (`claude-sonnet-5-5`, same settings) | 3,000 | 11 batches of ≤270 rows | **82.0%** | 0.816 | 0 | **$0.633** | $1.27 |
 
 Haiku: 98.6% of prompt tokens read from cache, 16 output tokens on average (max 30), no thinking. Worst intents:
 `get_physical_card` 0% (37 of 40 labelled `change_pin`: many of its messages ask about the physical card's PIN),
@@ -133,3 +134,70 @@ transformers.js layout (fp32, int8, fp16) and checked against PyTorch on 200 hel
 Checked locally on 2026-11-29 (Python 3.13, CPU torch 2.15, `DISTILL_SMOKE=1`: 96 rows, 3 steps). The notebook ran
 from start to finish, and transformers.js 4.3.2 in Node loaded the exported fp32, fp16 and q8 models from disk.
 Torch is Kaggle's preinstalled build (logged in the last cell), not pinned. Everything else is pinned in the first cell.
+
+## Kaggle run (2026-11-29)
+
+Kernel `rustamkolumbayev1/twopass-distill-finetune` (private), version 3, on one Tesla T4: torch 2.11.0+cu130,
+transformers 4.57.6, onnxruntime 1.23.2, seed 42. Each run trains on 2,700 rows and stops early on the other 300.
+
+| Run | Labels | Epochs | Train time | Val vs own labels | Val vs gold |
+|---|---|---|---|---|---|
+| haiku | Haiku 5.5 | 6 | 145 s | 82.7% | 72.7% |
+| gold | gold (control) | 10 | 254 s | 87.7% | 87.7% |
+| sonnet | Sonnet 5.5 | 8 | 204 s | 87.7% | 78.0% |
+
+**Dynamic int8 quantization breaks this model.** Top-1 agreement with PyTorch on the 300 validation rows: int8 0%, 1.5%
+and 1.0%; fp16 99.5%, 100% and 100%; fp32 100%. Every student is served as **fp16** (300 MB; int8 would be 151 MB,
+fp32 599 MB). Phase 0's int8 NLI model, which disagreed with fp32 on 1 of 3 inputs, was an early sign.
+
+The models live only in the kernel's output and in `bench/distill/models/kaggle/` (gitignored). The kernel had no
+`HF_TOKEN` secret, so nothing was pushed to Hugging Face. To fetch the files the bench needs, download them one at a time
+(the whole-output download drops the connection):
+
+```bash
+kaggle kernels output rustamkolumbayev1/twopass-distill-finetune -p bench/distill/models/kaggle \
+  --file-pattern 'model-haiku/onnx/model_fp16\.onnx$'    # also config.json, tokenizer*.json, special_tokens_map.json, per run
+```
+
+# Step 4: Results
+
+`node src/cli.ts distill bench --tiers A,B,C,D,E --models bench/distill/models/kaggle --latency-rows 200`, then
+`node bench/distill/inheritance.ts`. No API calls: tiers A and B come from the answer cache. Full output:
+[`summary.md`](summary.md), [`results.csv`](results.csv) (one row per tier and test row),
+[`inheritance.md`](inheritance.md).
+
+Banking77 test split, 3,080 rows. Local latency on an Apple M2 Max (Node 26.3, CPU).
+
+| Tier | What | Accuracy | Macro-F1 | Cost / 1k rows | p50 / p95, one message |
+|---|---|---|---|---|---|
+| A | Haiku 5.5 on every row (part 1 writer) | 77.9% | 0.772 | $0.030 | 1,149 / 2,260 ms |
+| B | Clef triage on every row (part 1 controller) | **94.5%** | 0.945 | $0.408 | 758 / 3,123 ms |
+| C | MiniLM + logistic regression, Haiku labels | 77.7% | 0.768 | $0 | **1.8 / 2.9 ms** |
+| D | ModernBERT-base fine-tuned, fp16, Haiku labels | 74.2% | 0.734 | $0 | 15 / 22 ms |
+| E | Cascade D → B → A | 93.6% | 0.936 | $0.372 | 684 / 3,141 ms |
+| E-C | Cascade C → B → A | 93.6% | 0.935 | $0.355 | 638 / 3,120 ms |
+| C-sonnet / D-sonnet | Same students, Sonnet labels | 82.0% / 80.2% | 0.811 / 0.793 | $0 | |
+| C-gold / D-gold | Controls: same students, gold labels | 89.5% / 88.2% | 0.895 / 0.882 | $0 | |
+
+One-time cost of the labels: $0.045 (Haiku) and $0.633 (Sonnet) of Anthropic credits at batch price.
+
+**What it shows:**
+
+- **The labels set the ceiling, not the model.** Trained on Haiku's labels, both students land near Haiku itself (77.7%
+  and 74.2% vs 77.9%). Sonnet's labels add 4–6 points, gold labels 12–14.
+- **Fine-tuning ModernBERT did not beat embeddings plus logistic regression.** D is 1.3–3.5 points behind C on every
+  label set and about 8× slower (15 ms vs 1.8 ms per message; 452 ms vs 60 ms for a batch of 32). With 3,000 noisy
+  labels, the larger model has more room to fit the noise.
+- **The cascade does not beat the decision model alone.** At 95% precision the student must be very sure, so it
+  answers few rows: D 9.2% (t_D = 0.9976), C 13.3% (t_D = 0.8899). Clef answers most of the rest, Haiku the remaining
+  3.6–3.8%, at 29–33% accuracy. Against Clef on every row, the cascade saves 9–13% of the cost and loses about 1 point
+  of accuracy. Thresholds were fitted on part 1's 1,000 calibration rows; t_B only on the rows the student passes on.
+- **Students inherit the teacher's mistakes, label for label.** Across the 77 intents, the teacher's label accuracy on
+  the distill rows and the student's accuracy on the test split correlate at Pearson 0.92 (D, C and D-sonnet) to 0.94
+  (C-sonnet). Of the 795 test rows D gets wrong, Haiku is wrong on 538 and gives exactly D's wrong label on 363 (45.7%);
+  for C, 381 of 687 (55.5%). `get_physical_card` is 0% for both teachers and for every student trained on their labels
+  (Haiku files it under `change_pin`).
+
+**Labels came from Claude.** Students C, D and their Sonnet variants are trained on Claude Haiku 5.5 and Sonnet 5.5
+output (Anthropic API). Check Anthropic's terms before publishing these models or labels. The message text is Banking77
+(PolyAI, CC-BY-4.0).

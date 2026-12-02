@@ -394,6 +394,37 @@ otherwise (a task can force either), and reports every cost at list price from t
 `twopass bench` still route by the model ID as written, so the published part 1 numbers (Claude through OpenRouter)
 and part 2 numbers (Claude direct) reproduce as before.
 
+## Distilled tier: can a small local model replace the checker?
+
+The decision model costs about $0.41 per 1,000 rows and takes about 0.8 s per message. We labelled 3,000 Banking77
+train rows with Claude Haiku 5.5 (and, as a check, Sonnet 5.5), trained two small classifiers on those labels, and
+tried each alone and as the first step of a cascade: the classifier answers when it is sure, Clef when the classifier
+isn't, Haiku when neither is. No student ever saw a gold label; the gold-label students are controls. Same 3,080-row
+test split as above.
+
+| Tier | Accuracy | Cost / 1k rows | Latency p50, one message |
+|---|---|---|---|
+| Clef on every row | **94.5%** | $0.408 | 758 ms (API) |
+| Haiku on every row (the teacher) | 77.9% | $0.030 | 1,149 ms (API) |
+| MiniLM embeddings + logistic regression, Haiku labels (CPU) | 77.7% | $0 | **1.8 ms** |
+| ModernBERT-base fine-tuned, Haiku labels (ONNX fp16, CPU) | 74.2% | $0 | 15 ms |
+| Cascade: logistic regression → Clef → Haiku | 93.6% | $0.355 | 638 ms |
+| Cascade: ModernBERT → Clef → Haiku | 93.6% | $0.372 | 684 ms |
+| Controls: logistic regression / ModernBERT, Sonnet labels | 82.0% / 80.2% | $0 | |
+| Controls: logistic regression / ModernBERT, gold labels | 89.5% / 88.2% | $0 | |
+
+- **A student is as good as its labels.** Trained on Haiku's labels, both students land at Haiku's accuracy. Better
+  labels help (Sonnet +4–6 points, gold +12–14), but no student comes near Clef.
+- **The fine-tuned transformer lost to logistic regression** on every label set, and is about 8× slower.
+- **The cascade isn't worth it here.** At 95% precision the student answers only 9–13% of rows, so it saves 9–13% of
+  Clef's cost and costs about a point of accuracy.
+- **Students copy the teacher's mistakes.** Per intent, the teacher's label accuracy and the student's test accuracy
+  correlate at 0.92–0.94. When the ModernBERT student is wrong, it gives Haiku's exact wrong label 46% of the time.
+
+The labels cost $0.045 (Haiku) and $0.633 (Sonnet). Method, Kaggle notebook, the int8 finding (dynamic int8 breaks
+ModernBERT: 0–1.5% agreement with PyTorch; fp16 is served) and the per-intent analysis:
+[`bench/distill/`](bench/distill/README.md). The models are not published.
+
 ## Cost
 
 Decision-model calls are cheap: about $0.07 (Jev), $0.10 (Luna) or $0.41 (Clef) per 1,000 rows for round 0. They
