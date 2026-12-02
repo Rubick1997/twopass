@@ -423,7 +423,7 @@ test split as above.
 
 The labels cost $0.045 (Haiku) and $0.633 (Sonnet). Method, Kaggle notebook, the int8 finding (dynamic int8 breaks
 ModernBERT: 0–1.5% agreement with PyTorch; fp16 is served) and the per-intent analysis:
-[`bench/distill/`](bench/distill/README.md). The models are not published.
+[`bench/distill/`](bench/distill/README.md). The models are in private Hugging Face repos, not yet public.
 
 ## Cost
 

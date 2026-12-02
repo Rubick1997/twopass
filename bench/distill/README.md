@@ -146,12 +146,15 @@ transformers 4.57.6, onnxruntime 1.23.2, seed 42. Each run trains on 2,700 rows 
 | gold | gold (control) | 10 | 254 s | 87.7% | 87.7% |
 | sonnet | Sonnet 5.5 | 8 | 204 s | 87.7% | 78.0% |
 
-**Dynamic int8 quantization breaks this model.** Top-1 agreement with PyTorch on the 300 validation rows: int8 0%, 1.5%
+**Dynamic int8 quantization breaks this model.** Top-1 agreement with PyTorch on 200 held-out validation rows: int8 0%, 1.5%
 and 1.0%; fp16 99.5%, 100% and 100%; fp32 100%. Every student is served as **fp16** (300 MB; int8 would be 151 MB,
 fp32 599 MB). Phase 0's int8 NLI model, which disagreed with fp32 on 1 of 3 inputs, was an early sign.
 
 The models live only in the kernel's output and in `bench/distill/models/kaggle/` (gitignored). The kernel had no
-`HF_TOKEN` secret, so nothing was pushed to Hugging Face. To fetch the files the bench needs, download them one at a time
+`HF_TOKEN` secret, so the models were pushed from this machine on 2026-12-02 to three **private** repos,
+`Rubick1997/twopass-banking77-modernbert-{haiku,gold,sonnet}-labels`: PyTorch weights, fp16 ONNX, tokenizer and a model
+card with the test-split accuracy (no fp32 or int8 ONNX, no `training_args.bin`). The haiku model loaded from the Hub gives
+the bench's label on 50 of 50 test rows. To fetch the files the bench needs, download them one at a time
 (the whole-output download drops the connection):
 
 ```bash
