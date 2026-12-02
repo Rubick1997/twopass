@@ -121,7 +121,13 @@ Haiku: 98.6% of prompt tokens read from cache, 16 output tokens on average (max 
 `top_up_by_bank_transfer_charge` 10%, `balance_not_updated_after_bank_transfer` 25.6%, `order_physical_card` 27.5%,
 `beneficiary_not_allowed` 35%. Sonnet probe: 17 output tokens on average, no thinking, so about $0.65 for 3,000 rows.
 
-`llm-labels.csv` contains Banking77 message text (PolyAI, CC-BY-4.0).
+**Not in the repository.** The Claude labels (`llm-labels.csv`, `llm-labels.sonnet.csv`, `probe.sonnet.csv`,
+`cache/answers.jsonl`) and the CPU students trained on them (`models/linear-haiku.json`, `models/linear-sonnet.json`)
+are gitignored: Anthropic's Usage Policy asks for prior authorization before training a model on Claude outputs, so
+neither the labels nor those models are distributed. The `.summary.json` files (aggregate accuracy, tokens, cost) are
+committed. To rebuild: `node src/cli.ts distill label --rows bench/distill/distill-rows.json --model claude-haiku-5-5
+--out bench/distill/llm-labels.csv --max-usd 1` (about $0.05 at batch price; Sonnet about $0.63, in chunks of 270
+rows with `--sample`), then `distill bench`.
 
 # Step 3: Kaggle notebook
 

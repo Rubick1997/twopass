@@ -24,3 +24,10 @@ docs/*
 
 # distill: student models downloaded from the Kaggle run (large)
 bench/distill/models/kaggle/
+# Claude-generated training labels and the students trained on them: local only (Anthropic Usage Policy, distillation).
+bench/distill/llm-labels.csv
+bench/distill/llm-labels.sonnet.csv
+bench/distill/probe.sonnet.csv
+bench/distill/cache/answers.jsonl
+bench/distill/models/linear-haiku.json
+bench/distill/models/linear-sonnet.json
