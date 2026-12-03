@@ -2,25 +2,34 @@
 //
 //   node bench/distill/inheritance.ts      (after `twopass distill bench`)
 //
-// Reads bench/distill/results.csv (students' test answers), the teachers' labels on the distill rows, and tier A's
-// cached Haiku answers on the test split. Writes bench/distill/inheritance.md and inheritance.json.
+// Reads bench/distill/results.csv (students' test answers), the teachers' labels on the distill rows, and each teacher's
+// cached answers on the test split (Haiku: tier A; Sonnet: cache/sonnet-test.jsonl, if present). Writes
+// bench/distill/inheritance.md and inheritance.json.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { parse } from 'csv-parse/sync';
 import banking77 from '../../tasks/banking77.task.ts';
 import { AnswerCache } from '../../src/distill/cache.ts';
 import { inheritance, type Inheritance } from '../../src/distill/inheritance.ts';
 import { promptHash } from '../../src/distill/prompt-hash.ts';
+import { teacherTask } from '../../src/distill/label.ts';
 
 type Csv = Array<Record<string, string>>;
 const read = (p: string) => parse(readFileSync(p), { columns: true }) as Csv;
 const results = read('bench/distill/results.csv');
-const tierA = new AnswerCache('bench/distill/cache/tier-a.jsonl');
-const hashA = promptHash(banking77, 'claude-haiku-5-5');
-
-const teachers: Record<string, { file: string; testAnswers: boolean }> = {
-  haiku: { file: 'bench/distill/llm-labels.csv', testAnswers: true },
-  sonnet: { file: 'bench/distill/llm-labels.sonnet.csv', testAnswers: false },
+// Each teacher's answers on the test split, when they exist: a lookup by row ID.
+const testAnswers = (cacheFile: string, model: string, hash: string) => {
+  if (!existsSync(cacheFile)) return null;
+  const cache = new AnswerCache(cacheFile);
+  return (id: string) => cache.getAnswer(model, hash, id).label;
+};
+const teachers: Record<string, { name: string; file: string; test: ((id: string) => string | null) | null }> = {
+  haiku: { name: 'Haiku', file: 'bench/distill/llm-labels.csv', test: testAnswers('bench/distill/cache/tier-a.jsonl', 'claude-haiku-5-5', promptHash(banking77, 'claude-haiku-5-5')) },
+  sonnet: {
+    name: 'Sonnet',
+    file: 'bench/distill/llm-labels.sonnet.csv',
+    test: testAnswers('bench/distill/cache/sonnet-test.jsonl', 'claude-sonnet-5-5', promptHash(teacherTask(banking77, 'claude-sonnet-5-5'), 'claude-sonnet-5-5')),
+  },
 };
 // Student tier keys in results.csv, by teacher.
 const students: Array<{ tier: string; teacher: string; what: string }> = [
@@ -42,7 +51,7 @@ for (const s of students) {
   const test = rows.map((r) => ({
     gold: r.gold!,
     student: r.label || null,
-    ...(t.testAnswers ? { teacher: tierA.getAnswer('claude-haiku-5-5', hashA, r.id!).label } : {}),
+    ...(t.test ? { teacher: t.test(r.id!) } : {}),
   }));
   const res = inheritance({ train, test });
   out[s.tier] = res;
@@ -51,8 +60,8 @@ for (const s of students) {
   if (res.sharedMistakes) {
     const m = res.sharedMistakes;
     lines.push(
-      `- The student is wrong on ${m.studentWrong} test rows. Haiku is also wrong on ${m.teacherAlsoWrong} of them (${pct(m.teacherAlsoWrong / m.studentWrong)}), ` +
-        `and gives **the same wrong label on ${m.sameWrongLabel}** (${pct(m.sameWrongLabel / m.studentWrong)}). On the other ${m.teacherRight}, Haiku was right.`,
+      `- The student is wrong on ${m.studentWrong} test rows. ${t.name} is also wrong on ${m.teacherAlsoWrong} of them (${pct(m.teacherAlsoWrong / m.studentWrong)}), ` +
+        `and gives **the same wrong label on ${m.sameWrongLabel}** (${pct(m.sameWrongLabel / m.studentWrong)}). On the other ${m.teacherRight}, ${t.name} was right.`,
     );
   } else {
     lines.push('- No teacher answers on the test split, so no row-level comparison.');

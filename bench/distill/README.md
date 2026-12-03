@@ -190,6 +190,9 @@ Banking77 test split, 3,080 rows. Local latency on an Apple M2 Max (Node 26.3, C
 | C-gold / D-gold | Controls: same students, gold labels | 89.5% / 88.2% | 0.895 / 0.882 | $0 | |
 
 One-time cost of the labels: $0.045 (Haiku) and $0.633 (Sonnet) of Anthropic credits at batch price.
+For the inheritance analysis, Sonnet 5.5 also answered the whole test split (2026-12-02, 12 batches, $0.648):
+**84.3%** vs gold, macro-F1 0.836 (`sonnet-test.summary.json`). Its answers (`cache/sonnet-test.jsonl`) stay local, like
+the labels. Haiku's test answers are tier A's.
 
 **What it shows:**
 
@@ -205,7 +208,8 @@ One-time cost of the labels: $0.045 (Haiku) and $0.633 (Sonnet) of Anthropic cre
 - **Students inherit the teacher's mistakes, label for label.** Across the 77 intents, the teacher's label accuracy on
   the distill rows and the student's accuracy on the test split correlate at Pearson 0.92 (D, C and D-sonnet) to 0.94
   (C-sonnet). Of the 795 test rows D gets wrong, Haiku is wrong on 538 and gives exactly D's wrong label on 363 (45.7%);
-  for C, 381 of 687 (55.5%). `get_physical_card` is 0% for both teachers and for every student trained on their labels
+  for C, 381 of 687 (55.5%). The better teacher doesn't change this: against Sonnet's own answers on the test split, the
+  Sonnet-label students repeat Sonnet's exact wrong label on 298 of 610 errors (D-sonnet, 48.9%) and 289 of 553 (C-sonnet, 52.3%). `get_physical_card` is 0% for both teachers and for every student trained on their labels
   (Haiku files it under `change_pin`).
 
 **Labels came from Claude.** Students C, D and their Sonnet variants are trained on Claude Haiku 5.5 and Sonnet 5.5

@@ -1,0 +1,56 @@
+{
+  "model": "claude-sonnet-5-5",
+  "promptHash": "ec770cd9964d5dafcff2168cbd12d1871f1f7958a259969d5676b3d7bf4d1ccc",
+  "rowsFile": "/private/tmp/claude-501/-Users-rustamkolumbayev-Desktop-case-studies-twopass/af8cb010-e6ae-46b7-a42b-effb9b1bbff8/scratchpad/test-ids.json",
+  "sample": 3080,
+  "submittedThisRun": 110,
+  "rows": 3080,
+  "answered": 3080,
+  "failed": 0,
+  "outOfSchema": 0,
+  "accuracy": 0.8428571428571429,
+  "macroF1": 0.8358319052429384,
+  "worst": [
+    {
+      "intent": "get_physical_card",
+      "n": 40,
+      "accuracy": 0,
+      "f1": 0
+    },
+    {
+      "intent": "beneficiary_not_allowed",
+      "n": 40,
+      "accuracy": 0.3,
+      "f1": 0.4615384615384615
+    },
+    {
+      "intent": "top_up_by_bank_transfer_charge",
+      "n": 40,
+      "accuracy": 0.3,
+      "f1": 0.4
+    },
+    {
+      "intent": "topping_up_by_card",
+      "n": 40,
+      "accuracy": 0.325,
+      "f1": 0.4
+    },
+    {
+      "intent": "order_physical_card",
+      "n": 40,
+      "accuracy": 0.35,
+      "f1": 0.4444444444444444
+    }
+  ],
+  "outputTokens": {
+    "mean": 17.21948051948052,
+    "p95": 23,
+    "max": 31
+  },
+  "reasoningTokens": {
+    "mean": 0,
+    "max": 0
+  },
+  "costUsd": 0.6480678999999987,
+  "cacheReadShare": 0.9864758810392265
+}

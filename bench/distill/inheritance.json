@@ -1645,7 +1645,12 @@
     ],
     "pearson": 0.9246316806980982,
     "spearman": 0.7377595809529863,
-    "sharedMistakes": null
+    "sharedMistakes": {
+      "studentWrong": 610,
+      "teacherAlsoWrong": 408,
+      "sameWrongLabel": 298,
+      "teacherRight": 202
+    }
   },
   "C-sonnet": {
     "intents": [
@@ -2191,6 +2196,11 @@
     ],
     "pearson": 0.9417031733267694,
     "spearman": 0.7864192751496718,
-    "sharedMistakes": null
+    "sharedMistakes": {
+      "studentWrong": 553,
+      "teacherAlsoWrong": 385,
+      "sameWrongLabel": 289,
+      "teacherRight": 168
+    }
   }
 }

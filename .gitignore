@@ -31,3 +31,5 @@ bench/distill/probe.sonnet.csv
 bench/distill/cache/answers.jsonl
 bench/distill/models/linear-haiku.json
 bench/distill/models/linear-sonnet.json
+bench/distill/sonnet-test.csv
+bench/distill/cache/sonnet-test.jsonl

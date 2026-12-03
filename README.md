@@ -419,7 +419,8 @@ test split as above.
 - **The cascade isn't worth it here.** At 95% precision the student answers only 9–13% of rows, so it saves 9–13% of
   Clef's cost and costs about a point of accuracy.
 - **Students copy the teacher's mistakes.** Per intent, the teacher's label accuracy and the student's test accuracy
-  correlate at 0.92–0.94. When the ModernBERT student is wrong, it gives Haiku's exact wrong label 46% of the time.
+  correlate at 0.92–0.94. When the ModernBERT student is wrong, it gives the teacher's exact wrong label about half the
+  time (46% with Haiku, 49% with Sonnet).
 
 The labels cost $0.045 (Haiku) and $0.633 (Sonnet). Method, Kaggle notebook, the int8 finding (dynamic int8 breaks
 ModernBERT: 0–1.5% agreement with PyTorch; fp16 is served) and the per-intent analysis:

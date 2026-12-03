@@ -31,7 +31,7 @@ How much of the teacher's labelling error each student keeps. Banking77 test spl
 ## D-sonnet: fine-tuned ModernBERT, sonnet labels
 
 - Across 77 intents, teacher label accuracy (train) vs student accuracy (test): Pearson **0.92**, Spearman 0.74.
-- No teacher answers on the test split, so no row-level comparison.
+- The student is wrong on 610 test rows. Sonnet is also wrong on 408 of them (66.9%), and gives **the same wrong label on 298** (48.9%). On the other 202, Sonnet was right.
 
 | Intent (teacher's 5 worst) | Teacher on train | Student on test |
 |---|---|---|
@@ -44,7 +44,7 @@ How much of the teacher's labelling error each student keeps. Banking77 test spl
 ## C-sonnet: MiniLM + logistic regression, sonnet labels
 
 - Across 77 intents, teacher label accuracy (train) vs student accuracy (test): Pearson **0.94**, Spearman 0.79.
-- No teacher answers on the test split, so no row-level comparison.
+- The student is wrong on 553 test rows. Sonnet is also wrong on 385 of them (69.6%), and gives **the same wrong label on 289** (52.3%). On the other 168, Sonnet was right.
 
 | Intent (teacher's 5 worst) | Teacher on train | Student on test |
 |---|---|---|
