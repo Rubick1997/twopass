@@ -1,0 +1,56 @@
+{
+  "model": "claude-sonnet-5-5",
+  "promptHash": "ec770cd9964d5dafcff2168cbd12d1871f1f7958a259969d5676b3d7bf4d1ccc",
+  "rowsFile": "bench/distill/distill-rows.json",
+  "sample": 20,
+  "submittedThisRun": 20,
+  "rows": 20,
+  "answered": 20,
+  "failed": 0,
+  "outOfSchema": 0,
+  "accuracy": 0.75,
+  "macroF1": 0.784313725490196,
+  "worst": [
+    {
+      "intent": "card_payment_wrong_exchange_rate",
+      "n": 1,
+      "accuracy": 0,
+      "f1": 0
+    },
+    {
+      "intent": "transfer_not_received_by_recipient",
+      "n": 1,
+      "accuracy": 0,
+      "f1": 0
+    },
+    {
+      "intent": "wrong_amount_of_cash_received",
+      "n": 1,
+      "accuracy": 0,
+      "f1": 0
+    },
+    {
+      "intent": "pending_transfer",
+      "n": 2,
+      "accuracy": 0.5,
+      "f1": 0.6666666666666666
+    },
+    {
+      "intent": "reverted_card_payment?",
+      "n": 2,
+      "accuracy": 0.5,
+      "f1": 0.6666666666666666
+    }
+  ],
+  "outputTokens": {
+    "mean": 17.3,
+    "p95": 31,
+    "max": 31
+  },
+  "reasoningTokens": {
+    "mean": 0,
+    "max": 0
+  },
+  "costUsd": 0.0080929,
+  "cacheReadShare": 0.9347418553984902
+}

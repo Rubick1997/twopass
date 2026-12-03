@@ -1,0 +1,56 @@
+{
+  "model": "claude-haiku-5-5",
+  "promptHash": "9dab3e1da608e5f53795d98b70188fda4bbd343eedc584125c4a38961ee1acec",
+  "rowsFile": "bench/distill/distill-rows.json",
+  "sample": null,
+  "submittedThisRun": 3000,
+  "rows": 3000,
+  "answered": 3000,
+  "failed": 0,
+  "outOfSchema": 0,
+  "accuracy": 0.757,
+  "macroF1": 0.7526040164524596,
+  "worst": [
+    {
+      "intent": "get_physical_card",
+      "n": 40,
+      "accuracy": 0,
+      "f1": 0
+    },
+    {
+      "intent": "top_up_by_bank_transfer_charge",
+      "n": 40,
+      "accuracy": 0.1,
+      "f1": 0.14285714285714288
+    },
+    {
+      "intent": "balance_not_updated_after_bank_transfer",
+      "n": 39,
+      "accuracy": 0.2564102564102564,
+      "f1": 0.392156862745098
+    },
+    {
+      "intent": "order_physical_card",
+      "n": 40,
+      "accuracy": 0.275,
+      "f1": 0.32352941176470584
+    },
+    {
+      "intent": "beneficiary_not_allowed",
+      "n": 40,
+      "accuracy": 0.35,
+      "f1": 0.5090909090909091
+    }
+  ],
+  "outputTokens": {
+    "mean": 16.157666666666668,
+    "p95": 22,
+    "max": 30
+  },
+  "reasoningTokens": {
+    "mean": 0,
+    "max": 0
+  },
+  "costUsd": 0.04540829499999981,
+  "cacheReadShare": 0.9861499932320403
+}
