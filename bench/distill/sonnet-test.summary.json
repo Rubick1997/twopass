@@ -1,7 +1,7 @@
 {
   "model": "claude-sonnet-5-5",
   "promptHash": "ec770cd9964d5dafcff2168cbd12d1871f1f7958a259969d5676b3d7bf4d1ccc",
-  "rowsFile": "/private/tmp/claude-501/-Users-rustamkolumbayev-Desktop-case-studies-twopass/af8cb010-e6ae-46b7-a42b-effb9b1bbff8/scratchpad/test-ids.json",
+  "rowsFile": "all 3,080 rows of data/banking77/test.csv",
   "sample": 3080,
   "submittedThisRun": 110,
   "rows": 3080,

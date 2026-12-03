@@ -215,3 +215,16 @@ the labels. Haiku's test answers are tier A's.
 **Labels came from Claude.** Students C, D and their Sonnet variants are trained on Claude Haiku 5.5 and Sonnet 5.5
 output (Anthropic API). Check Anthropic's terms before publishing these models or labels. The message text is Banking77
 (PolyAI, CC-BY-4.0).
+
+## Charts
+
+`bench/distill/charts/out/` holds the write-up's charts (1600×900 PNG): accuracy vs cost per tier, accuracy by label
+source, per-intent inheritance (one pair, plus all four pairs in `3b`) and who answers in each cascade. Regenerate them
+from the repo root, after `distill bench` and `inheritance.ts`:
+
+```bash
+uv run bench/distill/charts/make-charts.py
+```
+
+The script reads `results.csv`, `inheritance.json` and `sonnet-test.summary.json`, and asserts that every number it
+draws matches the ones in this README, so a chart can't silently disagree with the text.
